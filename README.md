@@ -2,7 +2,7 @@
 
 A simple React Native chat app with a clean white and yellow look.
 
-> **Status:** work in progress. The app UI is done and runs on sample data. The real-time server is coming next (see [Roadmap](#roadmap)).
+> **Status:** work in progress. The app UI runs on sample data and the Socket.IO server is ready. Connecting the two is next (see [Roadmap](#roadmap)).
 
 ## Features
 
@@ -19,7 +19,7 @@ A simple React Native chat app with a clean white and yellow look.
 | Mobile app | [Expo](https://expo.dev) (SDK 58), React Native, JavaScript |
 | Navigation | [React Navigation](https://reactnavigation.org) native stack |
 | State | React Context (current user) |
-| Server *(coming soon)* | Node.js + [Socket.IO](https://socket.io) |
+| Server | Node.js + [Socket.IO](https://socket.io) (see [server/README.md](server/README.md)) |
 
 ## Project structure
 
@@ -37,15 +37,27 @@ Mobile-app-project/
 │       ├── screens/         # Welcome, ChatList, Chat
 │       ├── theme/           # Colors, spacing, typography
 │       └── utils/           # Time formatting helpers
-└── server/                  # Socket.IO server (coming soon)
+└── server/                  # Node.js + Socket.IO chat server
+    ├── src/                 # Server code (handlers, store, validation)
+    └── test/                # Unit + integration tests
 ```
 
 ## Getting started
 
 ### Requirements
 
-- [Node.js](https://nodejs.org) 20 or newer
+- [Node.js](https://nodejs.org) 22.9 or newer
 - The **Expo Go** app on your phone ([iOS](https://apps.apple.com/app/expo-go/id982107779) / [Android](https://play.google.com/store/apps/details?id=host.exp.exponent)), or an iOS Simulator / Android Emulator
+
+### Run the server
+
+```bash
+cd server
+npm install
+npm run dev
+```
+
+The server runs on `http://localhost:3000`. See [server/README.md](server/README.md) for settings and the list of Socket.IO events.
 
 ### Run the app
 
@@ -85,13 +97,12 @@ All colors live in [`mobile/src/theme/index.js`](mobile/src/theme/index.js):
 
 - [x] **Day 1:** Project setup, theme, sunflower icon, stack navigation
 - [x] **Day 2:** Welcome, chat list and chat screens with sample data
-- [ ] **Day 3:** Node.js + Socket.IO server (rooms, live messages, message history)
+- [x] **Day 3:** Node.js + Socket.IO server (rooms, live messages, message history)
 - [ ] **Day 4:** Connect the app to the server and polish
 
 ## Limitations (for now)
 
-- Messages are sample data and are not shared between devices.
-- Messages you send disappear when you leave the chat room.
+- The app still uses sample data; it is not connected to the server yet. *(Day 4)*
+- Messages you send disappear when you leave the chat room. *(Day 4)*
 - Your name is forgotten when the app restarts.
-
-These are fixed once the server is connected on Day 4.
+- The server keeps messages in memory only, so they are lost when it restarts.
