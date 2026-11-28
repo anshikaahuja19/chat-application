@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, radius, spacing, typography } from '../theme';
@@ -7,15 +7,24 @@ import { colors, radius, spacing, typography } from '../theme';
 const MAX_LENGTH = 1000;
 
 // Text field + send button pinned to the bottom of the chat screen.
-export default function MessageInput({ onSend }) {
+// `onSend` may be async; if it throws, the text is kept so nothing is lost.
+export default function MessageInput({ onSend, disabled = false }) {
   const [text, setText] = useState('');
+  const [sending, setSending] = useState(false);
   const insets = useSafeAreaInsets();
-  const canSend = text.trim().length > 0;
+  const canSend = text.trim().length > 0 && !sending && !disabled;
 
-  const handleSend = () => {
+  const handleSend = async () => {
     if (!canSend) return;
-    onSend(text.trim());
-    setText('');
+    setSending(true);
+    try {
+      await onSend(text.trim());
+      setText('');
+    } catch (err) {
+      Alert.alert('Message not sent', err.message);
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -24,7 +33,7 @@ export default function MessageInput({ onSend }) {
         style={styles.input}
         value={text}
         onChangeText={setText}
-        placeholder="Type a message..."
+        placeholder={disabled ? 'Waiting for connection…' : 'Type a message...'}
         placeholderTextColor={colors.textMuted}
         multiline
         maxLength={MAX_LENGTH}
@@ -32,11 +41,16 @@ export default function MessageInput({ onSend }) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Send message"
+        accessibilityState={{ disabled: !canSend, busy: sending }}
         disabled={!canSend}
         onPress={handleSend}
         style={({ pressed }) => [styles.send, pressed && styles.sendPressed, !canSend && styles.sendDisabled]}
       >
-        <Text style={styles.sendText}>Send</Text>
+        {sending ? (
+          <ActivityIndicator size="small" color={colors.text} />
+        ) : (
+          <Text style={styles.sendText}>Send</Text>
+        )}
       </Pressable>
     </View>
   );
@@ -68,9 +82,11 @@ const styles = StyleSheet.create({
   },
   send: {
     height: 42,
+    minWidth: 64,
     paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
     backgroundColor: colors.primary,
+    alignItems: 'center',
     justifyContent: 'center',
   },
   sendPressed: {
