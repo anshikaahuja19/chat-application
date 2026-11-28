@@ -4,8 +4,10 @@ import Avatar from './Avatar';
 import { colors, spacing, typography } from '../theme';
 import { formatTime } from '../utils/formatTime';
 
-// One row in the chat list: avatar, room name, last message preview, time.
-export default function RoomListItem({ room, lastMessage, onPress }) {
+// One row in the chat list: avatar, room name, last message preview,
+// time of the last message and how many people are in the room.
+export default function RoomListItem({ room, onPress }) {
+  const { lastMessage, onlineCount = 0 } = room;
   const preview = lastMessage ? `${lastMessage.user}: ${lastMessage.text}` : room.description;
 
   return (
@@ -16,15 +18,18 @@ export default function RoomListItem({ room, lastMessage, onPress }) {
     >
       <Avatar name={room.name} />
       <View style={styles.body}>
-        <View style={styles.topLine}>
-          <Text style={typography.heading} numberOfLines={1}>
+        <View style={styles.line}>
+          <Text style={[typography.heading, styles.flex]} numberOfLines={1}>
             {room.name}
           </Text>
           {lastMessage && <Text style={typography.caption}>{formatTime(lastMessage.createdAt)}</Text>}
         </View>
-        <Text style={typography.caption} numberOfLines={1}>
-          {preview}
-        </Text>
+        <View style={styles.line}>
+          <Text style={[typography.caption, styles.flex]} numberOfLines={1}>
+            {preview}
+          </Text>
+          {onlineCount > 0 && <Text style={styles.online}>{onlineCount} online</Text>}
+        </View>
       </View>
     </Pressable>
   );
@@ -46,10 +51,17 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: spacing.xs,
   },
-  topLine: {
+  line: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
     gap: spacing.sm,
+  },
+  flex: {
+    flex: 1,
+  },
+  online: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.accent,
   },
 });
