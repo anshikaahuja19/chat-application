@@ -6,7 +6,8 @@ Contacts and messages are stored in PostgreSQL, and a Node.js + Socket.IO server
 
 ## Features
 
-- **Log in by picking a contact** from the database (8 dummy contacts are included)
+- **Sign up and log in** with a username and password, and **stay logged in** (token kept in the iOS Keychain or Android Keystore)
+- 8 dummy contacts to test with (see [Demo accounts](#demo-accounts))
 - **Chats:** your conversations, newest first, with a last-message preview, the time and 🔴 unread counts
 - **Search** chats by name or message, and contacts by name or phone number
 - **New chat** (✏️): start a conversation with any contact
@@ -23,6 +24,7 @@ Contacts and messages are stored in PostgreSQL, and a Node.js + Socket.IO server
 | Mobile app | [Expo](https://expo.dev) (SDK 58), React Native, JavaScript |
 | Navigation | [React Navigation](https://reactnavigation.org) native stack |
 | State | React Context (session, socket connection, live chat list) |
+| Accounts | bcrypt password hashing + JWT tokens on the server; [expo-secure-store](https://docs.expo.dev/versions/latest/sdk/securestore/) in the app |
 | Real-time client | [socket.io-client](https://socket.io/docs/v4/client-api/) |
 | Server | Node.js + [Socket.IO](https://socket.io) (see [server/README.md](server/README.md)) |
 | Database | [PostgreSQL](https://www.postgresql.org) via [`pg`](https://node-postgres.com) |
@@ -41,8 +43,8 @@ Mobile-app-project/
 │       ├── context/         # SessionContext (who you are), SocketContext, ChatsContext (live chats)
 │       ├── hooks/           # useChat (one conversation), useContacts
 │       ├── navigation/      # Stack navigator
-│       ├── services/        # api (HTTP), socketRequest (send an event and wait for the reply)
-│       ├── screens/         # Login, Chats, Contacts (New chat), Chat
+│       ├── services/        # api (HTTP), sessionStorage (Keychain), socketRequest
+│       ├── screens/         # Login, Signup, Chats, Contacts (New chat), Chat
 │       ├── theme/           # Colors, spacing, typography
 │       └── utils/           # Time formatting helpers
 └── server/                  # Node.js + Socket.IO chat server
@@ -65,7 +67,7 @@ Start the **server first**, then the app, in two terminals.
 ```bash
 cd server
 npm install
-cp .env.example .env    # set PGPASSWORD to your PostgreSQL password
+cp .env.example .env    # set PGPASSWORD and a random JWT_SECRET (see server/README.md)
 npm run db:setup        # creates the database + dummy contacts (first time only)
 npm run dev
 ```
@@ -111,7 +113,7 @@ EXPO_PUBLIC_SERVER_URL=http://192.168.1.10:3000
 
 ## Screens
 
-1. **Login:** tap a contact to chat as them.
+1. **Log in** with your username and password, or **Create an account**. You stay logged in until you tap *Log out*.
 2. **Chats:** your conversations with unread badges. Search at the top, pull down to refresh, ✏️ for a new chat, and *Log out* in the header.
 3. **New chat:** search your contacts and tap one to open the chat.
 4. **Chat:** messages with ticks. The header shows *online*, *typing…* or *last seen*.
@@ -119,13 +121,28 @@ EXPO_PUBLIC_SERVER_URL=http://192.168.1.10:3000
 ### Try it with two phones
 
 1. Run the app on two simulators: pick a second device in Xcode and press ⌘R again.
-2. Log in as **Daisy** on one and **Rowan** on the other.
+2. Log in as **daisy** on one and **rowan** on the other (password `sunflower123`), or sign up new accounts.
 3. Daisy opens Rowan's chat. Rowan's messages get **blue ticks** on his phone.
 4. Type on one phone and watch **"typing…"** appear on the other, both in the chat header and on the Chats list.
 5. Send messages both ways: ✓✓ (delivered), then blue ✓✓ when the other person has the chat open.
 6. Log out on one phone. The other shows **"last seen today at …"**.
 
-Run `npm run db:reset` in `server/` at any time to go back to the original dummy chats.
+Run `npm run db:reset` in `server/` at any time to go back to the original dummy chats. This also deletes accounts you signed up.
+
+### Demo accounts
+
+| Username | Name |
+|---|---|
+| `daisy` | Daisy Bloom |
+| `rowan` | Rowan Hart |
+| `kai` | Kai Moreno |
+| `priya` | Priya Sharma |
+| `leo` | Leo Park |
+| `mia` | Mia Chen |
+| `omar` | Omar Haddad |
+| `zoe` | Zoe Williams |
+
+All demo accounts use the password **`sunflower123`**. It's for local testing only.
 
 ## Theme
 
@@ -149,16 +166,18 @@ All colors live in [`mobile/src/theme/index.js`](mobile/src/theme/index.js):
 - [x] **Day 4:** Connect the app to the server (live rooms, messages, online users, reconnection)
 - [x] **Day 5:** One-to-one chat server with PostgreSQL: dummy contacts, chat list, unread counts, read receipts, typing, last seen
 - [x] **Day 6:** Messenger-style app screens: pick a contact, chats, new chat, search, ticks, typing, last seen
+- [x] **Day 7:** Real accounts: sign up / log in with username + password (bcrypt + JWT), stay logged in with the Keychain
 
 ## Limitations
 
-- **No real accounts:** anyone can log in as any dummy contact, and there are no passwords.
-- You pick your contact again each time the app restarts.
+- No password reset or account deletion yet, and logging out doesn't cancel the token on the server (it stops working after 30 days).
+- Every user can see and message every other user (there's no friends list or blocking).
+- The server is only on your Mac. Hosting it publicly needs HTTPS and a non-demo seed.
 - The server uses plain `http://`. That's fine for local development, but a real deployment needs HTTPS (`wss://`).
 
 ## Ideas for later
 
-- Remember the logged-in contact on the device
-- Real sign-up and login
+- Host the server and database online
+- Change password, edit profile, delete account
 - Group chats, photos and voice notes
 - Push notifications

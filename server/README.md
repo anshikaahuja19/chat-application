@@ -2,7 +2,9 @@
 
 Real-time **one-to-one** chat server for the i-chat app, built with Node.js, [Socket.IO](https://socket.io) and [PostgreSQL](https://www.postgresql.org).
 
-- Dummy contacts stored in PostgreSQL; log in by picking one
+- **Accounts:** sign up and log in with a username and password (bcrypt-hashed), using JWT login tokens
+- Wrong-password limit: 10 tries per username per 15 minutes
+- 8 dummy contacts seeded in PostgreSQL to test with
 - One-to-one conversations with full message history
 - Chat list sorted by latest message, with unread counts
 - Read receipts: ✓ sent, ✓✓ delivered, coloured ✓✓ read
@@ -16,7 +18,7 @@ Requires **Node.js 22.9+** and **PostgreSQL** (tested with 18) running locally.
 ```bash
 cd server
 npm install
-cp .env.example .env      # then set PGPASSWORD (and PGUSER if not "postgres")
+cp .env.example .env      # then set PGPASSWORD and a random JWT_SECRET (see below)
 npm run db:setup          # creates the database, tables and dummy contacts
 npm run dev               # restarts automatically when you edit files
 ```
@@ -25,7 +27,9 @@ The server listens on `http://localhost:3000`. Check it:
 
 ```bash
 curl http://localhost:3000/health      # {"status":"ok"} (also checks the database)
-curl http://localhost:3000/api/users   # the dummy contacts
+curl -X POST http://localhost:3000/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"daisy","password":"sunflower123"}'   # {"token":"…","user":{…}}
 ```
 
 ### Scripts
@@ -44,13 +48,14 @@ curl http://localhost:3000/api/users   # the dummy contacts
 |---|---|---|
 | `PGHOST` / `PGPORT` | `localhost` / `5432` | PostgreSQL server |
 | `PGUSER` / `PGPASSWORD` | `postgres` / none | PostgreSQL login |
+| `JWT_SECRET` | **required** | Signs login tokens. At least 32 random characters. Generate with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Changing it logs everyone out. |
 | `PGDATABASE` | `sunflower_chat` | Database for the app |
 | `PGDATABASE_TEST` | `sunflower_chat_test` | Database for `npm test` (wiped every run) |
 | `PORT` | `3000` | HTTP / Socket.IO port |
 | `CORS_ORIGIN` | `*` | Allowed browser origins (native apps are not affected) |
 | `MESSAGE_PAGE_SIZE` | `50` | Messages per page of history |
 
-`.env` is ignored by git, so your password is never committed.
+`.env` is ignored by git, so your database password and JWT secret are never committed.
 
 ## Database
 
@@ -58,27 +63,38 @@ Tables are created by the SQL files in [`src/db/migrations/`](src/db/migrations/
 
 | Table | Holds |
 |---|---|
-| `users` | Dummy contacts: name, phone, about, avatar colour, last seen |
+| `users` | Username, bcrypt `password_hash`, name, phone (seeded users only), about, avatar colour, last seen |
 | `conversations` | One row per pair of people (`user_a_id < user_b_id`) |
 | `messages` | Text, sender, `created_at`, `delivered_at`, `read_at` |
 
 The dummy contacts and sample chats are defined in [`src/db/seed.js`](src/db/seed.js). The phone numbers use the fictional 555-01xx range.
 
+**Demo logins:** `daisy`, `rowan`, `kai`, `priya`, `leo`, `mia`, `omar` and `zoe`, all with the password **`sunflower123`**. This is for local testing only; don't seed a public server with it.
+
 You can browse the data in **pgAdmin** under *Databases → sunflower_chat → Schemas → public → Tables*.
 
 ## Socket.IO API
 
-### Logging in
+### Accounts (HTTP, JSON)
 
-1. `GET /api/users` returns the list of people to choose from.
-2. Connect as one of them:
+| Request | Body | Reply |
+|---|---|---|
+| `POST /api/auth/signup` | `{ username, name, password }` | `201 { token, user }` · `409` username taken · `400` invalid |
+| `POST /api/auth/login` | `{ username, password }` | `200 { token, user }` · `401` wrong login · `429` too many tries |
+| `GET /api/me` | Header `Authorization: Bearer <token>` | `200 { user }` · `401` bad or expired token |
+
+Rules: usernames are 3–20 characters (`a-z`, `0-9`, `_`) and are stored in lowercase. Passwords are 8–72 bytes. Tokens last 30 days. Login errors never reveal whether a username exists.
+
+### Connecting
+
+Connect with the token from signup or login:
 
 ```js
 import { io } from 'socket.io-client';
-const socket = io('http://<server-ip>:3000', { auth: { userId: 1 } });
+const socket = io('http://<server-ip>:3000', { auth: { token } });
 ```
 
-Unknown or missing ids are refused with a `connect_error`.
+Missing, forged or expired tokens are refused with a `connect_error` ("Please log in again").
 
 ### Client → server
 
@@ -111,8 +127,8 @@ await socket.emitWithAck('message:send', { conversationId: chat.id, text: 'Hello
 ### Shapes
 
 ```js
-// Contact
-{ id: 2, name: 'Rowan Hart', phone: '+1 555 0102', about: 'At the gym 🏋️',
+// Contact (and the `user` returned by login)
+{ id: 2, username: 'rowan', name: 'Rowan Hart', phone: '+1 555 0102', about: 'At the gym 🏋️',
   avatarColor: '#F2A900', lastSeenAt: 1764405000000, online: true }
 
 // Message (timestamps are ms since epoch; null = not yet)
@@ -128,10 +144,12 @@ await socket.emitWithAck('message:send', { conversationId: chat.id, text: 'Hello
 server/
 ├── src/
 │   ├── index.js              # Entry: DB check, start, graceful shutdown
-│   ├── createServer.js       # HTTP (/health, /api/users) + Socket.IO + login check
+│   ├── createServer.js       # HTTP + Socket.IO + token check on connect
+│   ├── auth.js               # bcrypt hashing, JWT tokens, wrong-password limiter
+│   ├── authRoutes.js         # /api/auth/signup, /api/auth/login, /api/me
 │   ├── config.js             # Settings from environment variables
 │   ├── presence.js           # Who is online (in memory)
-│   ├── validation.js         # Id and message checks
+│   ├── validation.js         # Id, message, username, password and name checks
 │   ├── db/
 │   │   ├── pool.js           # PostgreSQL connection pool + transactions
 │   │   ├── migrate.js        # Create database, run migrations
