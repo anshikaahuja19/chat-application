@@ -1,21 +1,19 @@
 # 🌻 i-chat
 
-A simple React Native chat app with a clean white and yellow look.
+A simple one-to-one messenger built with React Native, with a clean white and yellow sunflower look.
 
-A Node.js + Socket.IO server delivers messages live to everyone in a room.
-
-> **In progress:** i-chat is becoming a one-to-one messenger with contacts stored in PostgreSQL. The **server is done (Day 5)**; the app screens follow on Day 6. Until then, the app (built for rooms) can't talk to the new server.
+Contacts and messages are stored in PostgreSQL, and a Node.js + Socket.IO server delivers them live.
 
 ## Features
 
-- Enter a display name to start chatting
-- Live chat rooms powered by Socket.IO
-- Chat list showing each room's latest message, time and how many people are online
-- Message history when you open a room
-- Chat screen with message bubbles (yours on the right, others on the left)
-- "Who's online" bar in each room
-- Connection banner, automatic reconnection, and re-joining the room after reconnecting
-- Message input that stays above the keyboard and keeps your text if sending fails
+- **Log in by picking a contact** from the database (8 dummy contacts are included)
+- **Chats:** your conversations, newest first, with a last-message preview, the time and 🔴 unread counts
+- **Search** chats by name or message, and contacts by name or phone number
+- **New chat** (✏️): start a conversation with any contact
+- **One-to-one chat** with history, "Today" and "Yesterday" separators, and older messages loading as you scroll up
+- **Read receipts:** ✓ sent, ✓✓ delivered, blue ✓✓ read
+- **"typing…"**, a green online dot, and **"last seen today at 14:05"**
+- Connection banner and automatic reconnection; your text is kept if sending fails
 - Sunflower app icon and splash screen
 
 ## Tech stack
@@ -24,7 +22,7 @@ A Node.js + Socket.IO server delivers messages live to everyone in a room.
 |---|---|
 | Mobile app | [Expo](https://expo.dev) (SDK 58), React Native, JavaScript |
 | Navigation | [React Navigation](https://reactnavigation.org) native stack |
-| State | React Context (current user, socket connection) |
+| State | React Context (session, socket connection, live chat list) |
 | Real-time client | [socket.io-client](https://socket.io/docs/v4/client-api/) |
 | Server | Node.js + [Socket.IO](https://socket.io) (see [server/README.md](server/README.md)) |
 | Database | [PostgreSQL](https://www.postgresql.org) via [`pg`](https://node-postgres.com) |
@@ -39,12 +37,12 @@ Mobile-app-project/
 │   ├── assets/              # Sunflower icon, splash, favicon
 │   └── src/
 │       ├── config.js        # Chat server URL
-│       ├── components/      # Reusable UI (buttons, avatar, bubbles, input, banner)
-│       ├── context/         # UserContext (username), SocketContext (connection)
-│       ├── hooks/           # useRooms, useChatRoom
+│       ├── components/      # Avatar, chat/contact rows, bubbles, ticks, badge, search, input…
+│       ├── context/         # SessionContext (who you are), SocketContext, ChatsContext (live chats)
+│       ├── hooks/           # useChat (one conversation), useContacts
 │       ├── navigation/      # Stack navigator
-│       ├── services/        # socketRequest (send an event and wait for the reply)
-│       ├── screens/         # Welcome, ChatList, Chat
+│       ├── services/        # api (HTTP), socketRequest (send an event and wait for the reply)
+│       ├── screens/         # Login, Chats, Contacts (New chat), Chat
 │       ├── theme/           # Colors, spacing, typography
 │       └── utils/           # Time formatting helpers
 └── server/                  # Node.js + Socket.IO chat server
@@ -113,11 +111,21 @@ EXPO_PUBLIC_SERVER_URL=http://192.168.1.10:3000
 
 ## Screens
 
-1. **Welcome:** type your name (2–20 characters) and tap *Start chatting*. This connects you to the server.
-2. **Chats:** live list of rooms. Pull down to refresh. Tap *Log out* in the header to disconnect and change your name.
-3. **Chat room:** recent history, live messages and who's online.
+1. **Login:** tap a contact to chat as them.
+2. **Chats:** your conversations with unread badges. Search at the top, pull down to refresh, ✏️ for a new chat, and *Log out* in the header.
+3. **New chat:** search your contacts and tap one to open the chat.
+4. **Chat:** messages with ticks. The header shows *online*, *typing…* or *last seen*.
 
-Try it with two devices (or a phone and a simulator) using different names in the same room.
+### Try it with two phones
+
+1. Run the app on two simulators: pick a second device in Xcode and press ⌘R again.
+2. Log in as **Daisy** on one and **Rowan** on the other.
+3. Daisy opens Rowan's chat. Rowan's messages get **blue ticks** on his phone.
+4. Type on one phone and watch **"typing…"** appear on the other, both in the chat header and on the Chats list.
+5. Send messages both ways: ✓✓ (delivered), then blue ✓✓ when the other person has the chat open.
+6. Log out on one phone. The other shows **"last seen today at …"**.
+
+Run `npm run db:reset` in `server/` at any time to go back to the original dummy chats.
 
 ## Theme
 
@@ -129,7 +137,9 @@ All colors live in [`mobile/src/theme/index.js`](mobile/src/theme/index.js):
 | `primary` | `#FFC93C` | Header, buttons, your message bubbles |
 | `primaryDark` | `#F2A900` | Pressed states |
 | `surface` | `#FFFBEA` | Inputs, other people's message bubbles |
-| `accent` | `#6B3E1E` | Avatar letters, names, links |
+| `accent` | `#6B3E1E` | Header links, "typing…", day separators |
+| `tickRead` | `#3D85C6` | Blue ✓✓ once a message is read |
+| `online` | `#4CAF50` | Online dot |
 
 ## Roadmap
 
@@ -138,17 +148,17 @@ All colors live in [`mobile/src/theme/index.js`](mobile/src/theme/index.js):
 - [x] **Day 3:** Node.js + Socket.IO server (rooms, live messages, message history)
 - [x] **Day 4:** Connect the app to the server (live rooms, messages, online users, reconnection)
 - [x] **Day 5:** One-to-one chat server with PostgreSQL: dummy contacts, chat list, unread counts, read receipts, typing, last seen
-- [ ] **Day 6:** WhatsApp-style app screens: pick a contact, chats, contact list, search, ticks, typing
+- [x] **Day 6:** Messenger-style app screens: pick a contact, chats, new chat, search, ticks, typing, last seen
 
 ## Limitations
 
-- **No accounts:** your name is just a label. Two people can use the same name, and both will see those messages as their own.
-- Your name is forgotten when the app restarts.
+- **No real accounts:** anyone can log in as any dummy contact, and there are no passwords.
+- You pick your contact again each time the app restarts.
 - The server uses plain `http://`. That's fine for local development, but a real deployment needs HTTPS (`wss://`).
 
 ## Ideas for later
 
-- Save the username on the device
-- Keep messages in a database
-- Typing indicators and read receipts
-- User accounts and private messages
+- Remember the logged-in contact on the device
+- Real sign-up and login
+- Group chats, photos and voice notes
+- Push notifications
