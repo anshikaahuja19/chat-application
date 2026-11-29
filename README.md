@@ -111,6 +111,37 @@ EXPO_PUBLIC_SERVER_URL=http://192.168.1.10:3000
 - If macOS asks whether to allow incoming connections for `node`, choose **Allow**.
 - `npx expo start --tunnel` only forwards the app, not the chat server. Set `EXPO_PUBLIC_SERVER_URL` when using a tunnel.
 
+## Deploy (server online + Android APK)
+
+The server runs on [Render](https://render.com) with a [Neon](https://neon.tech) PostgreSQL database. The Android APK is built in the cloud with [EAS](https://docs.expo.dev/build/introduction/). All three have free tiers.
+
+### 1. Database (Neon)
+1. Create a Neon project, for example `i-chat`.
+2. Open **Connection details** and note the **host**, **user**, **password** and **database** (usually `neondb`).
+
+### 2. Server (Render)
+1. Push this repo to GitHub. It can be private, and `.env` files are never pushed.
+2. In Render, choose **New → Blueprint** and pick the repo. It reads [`render.yaml`](render.yaml).
+3. Enter `PGHOST`, `PGUSER`, `PGPASSWORD` and `PGDATABASE` from Neon. Everything else is preset, including a generated `JWT_SECRET`.
+4. When it's live, open `https://<your-service>.onrender.com/health`. It should show `{"status":"ok"}`.
+
+In production (`NODE_ENV=production`), the server creates the tables on start but **never adds the demo accounts**, so people sign up in the app. On the free plan the server sleeps when idle, and the first request afterwards takes about 30 seconds.
+
+### 3. Android APK (EAS)
+```bash
+npm install -g eas-cli
+cd mobile
+eas login                  # free Expo account
+eas init                   # links the project to your account (adds an id to app.json)
+```
+Set `EXPO_PUBLIC_SERVER_URL` in [`mobile/eas.json`](mobile/eas.json) to your Render URL, then:
+```bash
+eas build -p android --profile apk
+```
+When it finishes (about 10–20 minutes), EAS shows a link and QR code for the `.apk`. Download it, or open the link on an Android phone, then allow *Install unknown apps*.
+
+To change the server later, edit `eas.json` and build again.
+
 ## Screens
 
 1. **Log in** with your username and password, or **Create an account**. You stay logged in until you tap *Log out*.
@@ -167,17 +198,17 @@ All colors live in [`mobile/src/theme/index.js`](mobile/src/theme/index.js):
 - [x] **Day 5:** One-to-one chat server with PostgreSQL: dummy contacts, chat list, unread counts, read receipts, typing, last seen
 - [x] **Day 6:** Messenger-style app screens: pick a contact, chats, new chat, search, ticks, typing, last seen
 - [x] **Day 7:** Real accounts: sign up / log in with username + password (bcrypt + JWT), stay logged in with the Keychain
+- [x] **Day 8:** Ready to deploy: production-safe database setup, Render blueprint, EAS APK build
 
 ## Limitations
 
 - No password reset or account deletion yet, and logging out doesn't cancel the token on the server (it stops working after 30 days).
 - Every user can see and message every other user (there's no friends list or blocking).
-- The server is only on your Mac. Hosting it publicly needs HTTPS and a non-demo seed.
+- Publishing on Google Play or the App Store also needs a privacy policy, in-app account deletion, and report/block for users.
 - The server uses plain `http://`. That's fine for local development, but a real deployment needs HTTPS (`wss://`).
 
 ## Ideas for later
 
-- Host the server and database online
 - Change password, edit profile, delete account
 - Group chats, photos and voice notes
 - Push notifications

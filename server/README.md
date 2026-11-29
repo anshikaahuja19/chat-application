@@ -54,6 +54,10 @@ curl -X POST http://localhost:3000/api/auth/login \
 | `PORT` | `3000` | HTTP / Socket.IO port |
 | `CORS_ORIGIN` | `*` | Allowed browser origins (native apps are not affected) |
 | `MESSAGE_PAGE_SIZE` | `50` | Messages per page of history |
+| `NODE_ENV` | none | `production` = never add demo accounts, and refuse `db:reset` |
+| `SEED_DEMO_DATA` | `true` (dev) / `false` (production) | Override whether `db:setup` adds the 8 demo accounts |
+| `TRUST_PROXY` | `false` | `true` behind Render or similar, so the wrong-password limit sees real visitor IPs |
+| `PGSSLMODE` | none | `require` for hosted Postgres (Neon, Render) |
 
 `.env` is ignored by git, so your database password and JWT secret are never committed.
 
