@@ -1,20 +1,23 @@
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { ChatsProvider } from './src/context/ChatsContext';
+import { SessionProvider } from './src/context/SessionContext';
 import { SocketProvider } from './src/context/SocketContext';
-import { UserProvider } from './src/context/UserContext';
 import AppNavigator from './src/navigation/AppNavigator';
 
 export default function App() {
   return (
     <SafeAreaProvider>
-      <UserProvider>
-        {/* inside UserProvider: the connection needs the username */}
+      {/* each provider needs the one above it: session -> socket -> chats */}
+      <SessionProvider>
         <SocketProvider>
-          <AppNavigator />
-          <StatusBar style="dark" />
+          <ChatsProvider>
+            <AppNavigator />
+            <StatusBar style="dark" />
+          </ChatsProvider>
         </SocketProvider>
-      </UserProvider>
+      </SessionProvider>
     </SafeAreaProvider>
   );
 }
