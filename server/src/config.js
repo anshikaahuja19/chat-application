@@ -6,11 +6,25 @@ const toInt = (value, fallback) => {
   return Number.isFinite(n) && n > 0 ? n : fallback;
 };
 
+const dbName = process.env.PGDATABASE || 'sunflower_chat';
+
 export const config = {
   port: toInt(process.env.PORT, 3000),
-  // How many messages each room keeps in memory (oldest are dropped first).
-  historyLimit: toInt(process.env.HISTORY_LIMIT, 100),
   // Allowed browser origins for CORS. "*" is fine for local development;
   // native apps don't send an Origin header, so this only affects web clients.
   corsOrigin: process.env.CORS_ORIGIN || '*',
+  // How many messages to send when a chat is opened / per "load older" page.
+  messagePageSize: toInt(process.env.MESSAGE_PAGE_SIZE, 50),
+
+  // PostgreSQL connection. Uses the standard PG* variables so a password with
+  // special characters never needs URL-encoding.
+  database: {
+    host: process.env.PGHOST || 'localhost',
+    port: toInt(process.env.PGPORT, 5432),
+    user: process.env.PGUSER || 'postgres',
+    password: process.env.PGPASSWORD || undefined,
+    database: dbName,
+  },
+  // Separate database for `npm test`, so tests never wipe your dev data.
+  testDatabaseName: process.env.PGDATABASE_TEST || `${dbName}_test`,
 };
