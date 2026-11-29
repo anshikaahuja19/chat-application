@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 
-import { SEED_USERS } from '../src/db/seed.js';
+import { verifyPassword } from '../src/auth.js';
+import { DEMO_PASSWORD, SEED_USERS } from '../src/db/seed.js';
 import { getConversationForMember, getOrCreateConversation, listChats } from '../src/repositories/conversations.js';
 import {
   insertMessage,
@@ -9,7 +10,7 @@ import {
   markConversationRead,
   markDeliveredTo,
 } from '../src/repositories/messages.js';
-import { listContacts, listUsers } from '../src/repositories/users.js';
+import { createUser, getLoginRecord, listContacts } from '../src/repositories/users.js';
 import { setupTestDb, userIdByName } from './helpers/testDb.js';
 
 describe('repositories (PostgreSQL)', () => {
@@ -27,13 +28,27 @@ describe('repositories (PostgreSQL)', () => {
 
   after(() => pool.end());
 
-  it('lists seeded users A-Z and contacts without yourself', async () => {
-    const users = await listUsers(pool);
-    assert.equal(users.length, SEED_USERS.length);
-    assert.equal(users[0].name, 'Daisy Bloom');
+  it('stores usernames and bcrypt hashes, never plain passwords', async () => {
+    const record = await getLoginRecord(pool, 'daisy');
+    assert.equal(record.user.name, 'Daisy Bloom');
+    assert.equal(record.user.passwordHash, undefined, 'hash must not leak into user objects');
+    assert.match(record.passwordHash, /^\$2b\$10\$/);
+    assert.equal(await verifyPassword(DEMO_PASSWORD, record.passwordHash), true);
+    assert.equal(await verifyPassword('wrong-password', record.passwordHash), false);
+    assert.equal(await getLoginRecord(pool, 'nobody'), null);
+  });
 
+  it('creates users with unique usernames', async () => {
+    const user = await createUser(pool, { username: 'newbie', name: 'New Bie', passwordHash: 'h', avatarColor: '#FFC93C' });
+    assert.equal(user.username, 'newbie');
+    const dupe = await createUser(pool, { username: 'newbie', name: 'Other', passwordHash: 'h', avatarColor: '#FFC93C' });
+    assert.equal(dupe, null);
+  });
+
+  it('lists contacts A-Z without yourself', async () => {
     const contacts = await listContacts(pool, daisy);
-    assert.equal(contacts.length, SEED_USERS.length - 1);
+    assert.equal(contacts.length, SEED_USERS.length); // 7 seeded others + "newbie"
+    assert.equal(contacts[0].name, 'Kai Moreno');
     assert.ok(!contacts.some((c) => c.id === daisy));
   });
 

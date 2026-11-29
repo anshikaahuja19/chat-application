@@ -3,8 +3,9 @@ import { once } from 'node:events';
 import { after, before, describe, it } from 'node:test';
 import { io as connect } from 'socket.io-client';
 
+import { createAuth } from '../src/auth.js';
 import { createChatServer } from '../src/createServer.js';
-import { setupTestDb, userIdByName } from './helpers/testDb.js';
+import { setupTestDb, TEST_JWT_SECRET, userIdByName } from './helpers/testDb.js';
 
 // Resolves with the first `event` payload that matches `predicate`.
 const waitFor = (socket, event, predicate = () => true, timeoutMs = 2000) =>
@@ -33,7 +34,7 @@ describe('chat server (socket.io + PostgreSQL)', () => {
     for (const name of ['Daisy Bloom', 'Rowan Hart', 'Kai Moreno', 'Leo Park', 'Zoe Williams']) {
       ids[name.split(' ')[0].toLowerCase()] = await userIdByName(pool, name);
     }
-    server = createChatServer({ pool, messagePageSize: 50 });
+    server = createChatServer({ pool, messagePageSize: 50, jwtSecret: TEST_JWT_SECRET });
     server.httpServer.listen(0);
     await once(server.httpServer, 'listening');
     url = `http://localhost:${server.httpServer.address().port}`;
@@ -46,24 +47,22 @@ describe('chat server (socket.io + PostgreSQL)', () => {
   });
 
   const client = async (userId) => {
-    const socket = connect(url, { auth: { userId }, transports: ['websocket'], forceNew: true });
+    const token = server.auth.signToken(userId); // what the app gets after logging in
+    const socket = connect(url, { auth: { token }, transports: ['websocket'], forceNew: true });
     clients.push(socket);
     await once(socket, 'connect');
     return socket;
   };
 
-  it('serves health and the user list over HTTP', async () => {
+  it('serves the health check over HTTP', async () => {
     const health = await fetch(`${url}/health`);
     assert.deepEqual(await health.json(), { status: 'ok' });
-
-    const res = await fetch(`${url}/api/users`);
-    const { users } = await res.json();
-    assert.equal(users.length, 8);
-    assert.ok(users.every((u) => u.id && u.name && u.avatarColor));
   });
 
-  it('rejects connections without a valid user', async () => {
-    for (const auth of [{}, { userId: 'abc' }, { userId: 99999 }]) {
+  it('rejects connections without a valid login token', async () => {
+    const forged = createAuth({ jwtSecret: 'x'.repeat(40) }).signToken(ids.daisy); // wrong secret
+    const ghost = server.auth.signToken(99999); // user doesn't exist
+    for (const auth of [{}, { userId: ids.daisy }, { token: 'abc' }, { token: forged }, { token: ghost }]) {
       const socket = connect(url, { auth, transports: ['websocket'], forceNew: true });
       clients.push(socket);
       const [err] = await once(socket, 'connect_error');
