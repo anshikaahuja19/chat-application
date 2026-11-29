@@ -17,6 +17,8 @@
     "test": "node --env-file-if-exists=.env --test --test-concurrency=1 \"test/**/*.test.js\""
   },
   "dependencies": {
+    "bcrypt": "^6.0.0",
+    "jsonwebtoken": "^9.0.3",
     "pg": "^8.23.1",
     "socket.io": "^4.8.4"
   },
