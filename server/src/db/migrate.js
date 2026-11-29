@@ -7,9 +7,21 @@ import { withTransaction } from './pool.js';
 
 const MIGRATIONS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'migrations');
 
-// Creates the database if it doesn't exist yet, by connecting to the
-// built-in "postgres" database with the same credentials.
+// Creates the database if it doesn't exist yet.
+// Hosted databases (Neon, Render...) already exist and often don't allow
+// connecting to the built-in "postgres" database, so try the target first
+// and only fall back to creating it when Postgres says it doesn't exist.
 export async function ensureDatabase(dbConfig) {
+  const probe = new pg.Client(dbConfig);
+  try {
+    await probe.connect();
+    return false; // already there
+  } catch (err) {
+    if (err.code !== '3D000') throw err; // 3D000 = database does not exist
+  } finally {
+    await probe.end().catch(() => {});
+  }
+
   const admin = new pg.Client({ ...dbConfig, database: 'postgres' });
   await admin.connect();
   try {
