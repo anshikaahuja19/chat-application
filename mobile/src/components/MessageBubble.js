@@ -1,17 +1,20 @@
 import { StyleSheet, Text, View } from 'react-native';
 
+import MessageTicks from './MessageTicks';
 import { colors, radius, spacing, typography } from '../theme';
 import { formatClock } from '../utils/formatTime';
 
-// A single chat bubble. Your own messages are yellow on the right;
-// everyone else's are light yellow on the left with their name.
+// A single chat bubble. Yours: yellow on the right, with ✓ / ✓✓ ticks.
+// Theirs: light yellow on the left.
 export default function MessageBubble({ message, isOwn }) {
   return (
     <View style={[styles.row, isOwn ? styles.rowOwn : styles.rowOther]}>
       <View style={[styles.bubble, isOwn ? styles.bubbleOwn : styles.bubbleOther]}>
-        {!isOwn && <Text style={styles.author}>{message.user}</Text>}
         <Text style={typography.body}>{message.text}</Text>
-        <Text style={styles.time}>{formatClock(message.createdAt)}</Text>
+        <View style={styles.meta}>
+          <Text style={styles.time}>{formatClock(message.createdAt)}</Text>
+          {isOwn && <MessageTicks message={message} />}
+        </View>
       </View>
     </View>
   );
@@ -20,7 +23,7 @@ export default function MessageBubble({ message, isOwn }) {
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
-    marginVertical: spacing.xs,
+    marginVertical: 2,
     paddingHorizontal: spacing.md,
   },
   rowOwn: {
@@ -30,9 +33,10 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-start',
   },
   bubble: {
-    maxWidth: '78%',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    maxWidth: '80%',
+    paddingHorizontal: 12,
+    paddingTop: spacing.sm,
+    paddingBottom: 6,
     borderRadius: radius.md,
   },
   bubbleOwn: {
@@ -45,16 +49,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderBottomLeftRadius: spacing.xs,
   },
-  author: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.accent,
-    marginBottom: 2,
+  meta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-end',
+    gap: 4,
+    marginTop: 2,
   },
   time: {
-    ...typography.caption,
     fontSize: 11,
-    alignSelf: 'flex-end',
-    marginTop: 2,
+    color: colors.textMuted,
   },
 });
