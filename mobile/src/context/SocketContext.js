@@ -2,25 +2,26 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { io } from 'socket.io-client';
 
 import { SERVER_URL } from '../config';
-import { useUser } from './UserContext';
+import { useSession } from './SessionContext';
 
 // One Socket.IO connection for the whole app.
-// It opens when the user enters a name and closes when they log out.
+// It opens when you pick a contact to log in as, and closes when you log out.
 //
 // status: 'disconnected' | 'connecting' | 'connected'
 const SocketContext = createContext(null);
 
 export function SocketProvider({ children }) {
-  const { username } = useUser();
+  const { user } = useSession();
+  const userId = user?.id;
   const [socket, setSocket] = useState(null);
   const [status, setStatus] = useState('disconnected');
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    if (!username) return undefined;
+    if (!userId) return undefined;
 
     const s = io(SERVER_URL, {
-      auth: { username },
+      auth: { userId },
       // React Native supports WebSocket natively; skip HTTP long-polling.
       transports: ['websocket'],
     });
@@ -46,7 +47,7 @@ export function SocketProvider({ children }) {
         setStatus('connecting');
         setError(`Can't reach the server at ${SERVER_URL}`);
       } else {
-        // the server refused us (e.g. invalid username): no automatic retry
+        // the server refused us (e.g. unknown user): no automatic retry
         setStatus('disconnected');
         setError(err.message);
       }
@@ -59,7 +60,7 @@ export function SocketProvider({ children }) {
       setStatus('disconnected');
       setError(null);
     };
-  }, [username]);
+  }, [userId]);
 
   const value = useMemo(() => ({ socket, status, error }), [socket, status, error]);
 
