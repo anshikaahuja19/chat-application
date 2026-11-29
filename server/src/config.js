@@ -15,6 +15,10 @@ export const config = {
   corsOrigin: process.env.CORS_ORIGIN || '*',
   // How many messages to send when a chat is opened / per "load older" page.
   messagePageSize: toInt(process.env.MESSAGE_PAGE_SIZE, 50),
+  // Signs login tokens. Must be long and random, and kept secret:
+  // anyone who knows it can log in as anyone. Generate one with:
+  //   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+  jwtSecret: process.env.JWT_SECRET,
 
   // PostgreSQL connection. Uses the standard PG* variables so a password with
   // special characters never needs URL-encoding.
