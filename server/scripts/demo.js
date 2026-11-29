@@ -8,6 +8,7 @@
 // Run `npm run db:reset` afterwards for a clean slate.
 import { io } from 'socket.io-client';
 
+const PASSWORD = process.env.DEMO_PASSWORD || 'sunflower123'; // the seeded demo password
 const URL = process.env.SERVER_URL || `http://localhost:${process.env.PORT || 3000}`;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const time = (ms) => (ms ? new Date(ms).toLocaleTimeString() : '-');
@@ -17,13 +18,23 @@ let step = 0;
 const title = (text) => console.log(`\n\x1b[33m${++step}. ${text}\x1b[0m`);
 const say = (who, text) => console.log(`   ${who.padEnd(6)} │ ${text}`);
 
-async function login(user) {
-  const socket = io(URL, { auth: { userId: user.id }, transports: ['websocket'], forceNew: true });
+// Logs in over HTTP like the app does, then connects with the token.
+async function login(username) {
+  const res = await fetch(`${URL}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password: PASSWORD }),
+  }).catch(() => null);
+  if (!res) throw new Error(`Server not reachable at ${URL}. Is \`npm run dev\` running?`);
+  const body = await res.json();
+  if (!res.ok) throw new Error(`Login as ${username} failed: ${body.error} (try \`npm run db:reset\`)`);
+
+  const socket = io(URL, { auth: { token: body.token }, transports: ['websocket'], forceNew: true });
   await new Promise((resolve, reject) => {
     socket.once('connect', resolve);
     socket.once('connect_error', reject);
   });
-  return socket;
+  return { socket, user: body.user };
 }
 
 // Prints everything the server pushes to this person.
@@ -41,17 +52,17 @@ function listen(socket, who, names) {
 async function main() {
   console.log(`🌻 i-chat demo against ${URL}`);
 
-  title('Login screen: GET /api/users');
-  const res = await fetch(`${URL}/api/users`).catch(() => null);
-  if (!res?.ok) throw new Error(`Server not reachable at ${URL}. Is \`npm run dev\` running?`);
-  const { users } = await res.json();
-  const names = Object.fromEntries(users.map((u) => [u.id, u.name.split(' ')[0]]));
-  users.forEach((u) => console.log(`   #${u.id} ${u.name.padEnd(14)} ${u.about}`));
-  const byName = (n) => users.find((u) => u.name.startsWith(n));
-  const [daisyUser, rowanUser, zoeUser] = [byName('Daisy'), byName('Rowan'), byName('Zoe')];
+  title('Daisy, Rowan and Zoe log in with username + password');
+  const daisyLogin = await login('daisy');
+  const daisy = daisyLogin.socket;
+  const { contacts } = await daisy.emitWithAck('contacts:list');
+  const people = [daisyLogin.user, ...contacts];
+  const names = Object.fromEntries(people.map((u) => [u.id, u.name.split(' ')[0]]));
+  const byName = (n) => people.find((u) => u.name.startsWith(n));
+  const [rowanUser, zoeUser] = [byName('Rowan'), byName('Zoe')];
+  say('Daisy', `logged in as @${daisyLogin.user.username}; ${contacts.length} contacts`);
 
-  title('Daisy logs in and sees her chat list');
-  const daisy = await login(daisyUser);
+  title('Daisy sees her chat list');
   listen(daisy, 'Daisy', names);
   const { chats } = await daisy.emitWithAck('chats:list');
   for (const c of chats) {
@@ -60,7 +71,7 @@ async function main() {
   }
 
   title('Rowan comes online (Daisy is told)');
-  const rowan = await login(rowanUser);
+  const { socket: rowan } = await login('rowan');
   listen(rowan, 'Rowan', names);
   await wait(300);
 
@@ -94,7 +105,7 @@ async function main() {
   say('Daisy', `sent, ticks: ${ticks(toZoe.message)}`);
 
   title('Zoe comes online: the message becomes delivered');
-  const zoe = await login(zoeUser);
+  const { socket: zoe } = await login('zoe');
   listen(zoe, 'Zoe', names);
   await wait(400);
 

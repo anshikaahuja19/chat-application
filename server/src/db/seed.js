@@ -1,16 +1,21 @@
+import { hashPassword } from '../auth.js';
 import { withTransaction } from './pool.js';
+
+// Every dummy contact logs in with their username (e.g. "daisy") and this
+// password. It's for local testing only; never use it on a real server.
+export const DEMO_PASSWORD = 'sunflower123';
 
 // Dummy contacts. Phone numbers use the 555-01xx range, which is reserved
 // for fiction, so they can never belong to a real person.
 export const SEED_USERS = [
-  { name: 'Daisy Bloom', phone: '+1 555 0101', about: 'Sunshine enthusiast ☀️', avatarColor: '#FFC93C' },
-  { name: 'Rowan Hart', phone: '+1 555 0102', about: 'At the gym 🏋️', avatarColor: '#F2A900' },
-  { name: 'Kai Moreno', phone: '+1 555 0103', about: 'Available', avatarColor: '#E07A5F' },
-  { name: 'Priya Sharma', phone: '+1 555 0104', about: 'Busy building things 🛠️', avatarColor: '#81B29A' },
-  { name: 'Leo Park', phone: '+1 555 0105', about: 'Coffee first ☕', avatarColor: '#3D85C6' },
-  { name: 'Mia Chen', phone: '+1 555 0106', about: 'Travelling ✈️', avatarColor: '#B565A7' },
-  { name: 'Omar Haddad', phone: '+1 555 0107', about: 'Battery about to die 🔋', avatarColor: '#6B3E1E' },
-  { name: 'Zoe Williams', phone: '+1 555 0108', about: '🌻🌻🌻', avatarColor: '#F4A261' },
+  { username: 'daisy', name: 'Daisy Bloom', phone: '+1 555 0101', about: 'Sunshine enthusiast ☀️', avatarColor: '#FFC93C' },
+  { username: 'rowan', name: 'Rowan Hart', phone: '+1 555 0102', about: 'At the gym 🏋️', avatarColor: '#F2A900' },
+  { username: 'kai', name: 'Kai Moreno', phone: '+1 555 0103', about: 'Available', avatarColor: '#E07A5F' },
+  { username: 'priya', name: 'Priya Sharma', phone: '+1 555 0104', about: 'Busy building things 🛠️', avatarColor: '#81B29A' },
+  { username: 'leo', name: 'Leo Park', phone: '+1 555 0105', about: 'Coffee first ☕', avatarColor: '#3D85C6' },
+  { username: 'mia', name: 'Mia Chen', phone: '+1 555 0106', about: 'Travelling ✈️', avatarColor: '#B565A7' },
+  { username: 'omar', name: 'Omar Haddad', phone: '+1 555 0107', about: 'Battery about to die 🔋', avatarColor: '#6B3E1E' },
+  { username: 'zoe', name: 'Zoe Williams', phone: '+1 555 0108', about: '🌻🌻🌻', avatarColor: '#F4A261' },
 ];
 
 // Sample conversations: [from, to, text, minutesAgo, read?]
@@ -43,16 +48,19 @@ const SEED_MESSAGES = [
 
 // Wipes all chat data and inserts the dummy contacts and messages.
 export async function seed(pool) {
+  // one hash shared by all dummy users (hashing is deliberately slow)
+  const passwordHash = await hashPassword(DEMO_PASSWORD);
+
   return withTransaction(pool, async (client) => {
     await client.query('TRUNCATE messages, conversations, users RESTART IDENTITY CASCADE');
 
     const ids = new Map();
     for (const u of SEED_USERS) {
       const { rows } = await client.query(
-        `INSERT INTO users (name, phone, about, avatar_color, last_seen_at)
-         VALUES ($1, $2, $3, $4, now() - (random() * interval '3 hours'))
+        `INSERT INTO users (username, password_hash, name, phone, about, avatar_color, last_seen_at)
+         VALUES ($1, $2, $3, $4, $5, $6, now() - (random() * interval '3 hours'))
          RETURNING id`,
-        [u.name, u.phone, u.about, u.avatarColor],
+        [u.username, passwordHash, u.name, u.phone, u.about, u.avatarColor],
       );
       ids.set(u.name, rows[0].id);
     }
