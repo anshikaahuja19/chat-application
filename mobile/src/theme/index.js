@@ -11,6 +11,9 @@ export const colors = {
   textMuted: '#8A8A8A',
   border: '#F3E6B5',
   white: '#FFFFFF',
+  tickRead: '#3D85C6', // blue ✓✓ once a message has been read
+  online: '#4CAF50', // green "online" dot
+  danger: '#D9534F', // errors
 };
 
 export const spacing = {
