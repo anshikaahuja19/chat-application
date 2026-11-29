@@ -26,10 +26,7 @@ export default function ChatsScreen({ navigation }) {
         <Pressable
           accessibilityRole="button"
           hitSlop={8}
-          onPress={() => {
-            logout();
-            navigation.replace('Login');
-          }}
+          onPress={logout} // the navigator switches to Login by itself
         >
           <Text style={styles.headerAction}>Log out</Text>
         </Pressable>
