@@ -11,6 +11,7 @@
       "bundleIdentifier": "com.sunflowerchat.app"
     },
     "android": {
+      "package": "com.sunflowerchat.app",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/android-icon-foreground.png",
