@@ -105,6 +105,33 @@ describe('accounts (signup, login, tokens)', () => {
     }
   });
 
+  it('behind a proxy, locks out per real visitor IP (X-Forwarded-For)', async () => {
+    const proxied = createChatServer({
+      pool,
+      jwtSecret: TEST_JWT_SECRET,
+      trustProxy: true,
+      loginLimiter: createLoginLimiter({ maxAttempts: 2, windowMs: 60_000 }),
+    });
+    proxied.httpServer.listen(0);
+    await once(proxied.httpServer, 'listening');
+    const base = `http://localhost:${proxied.httpServer.address().port}`;
+    const loginFrom = (ip, password) =>
+      fetch(`${base}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': `9.9.9.9, ${ip}` },
+        body: JSON.stringify({ username: 'mia', password }),
+      }).then((r) => r.status);
+
+    try {
+      assert.equal(await loginFrom('1.1.1.1', 'bad-guess-1'), 401);
+      assert.equal(await loginFrom('1.1.1.1', 'bad-guess-2'), 401);
+      assert.equal(await loginFrom('1.1.1.1', DEMO_PASSWORD), 429, 'attacker IP is locked');
+      assert.equal(await loginFrom('2.2.2.2', DEMO_PASSWORD), 200, 'the real owner can still log in');
+    } finally {
+      await new Promise((resolve) => proxied.io.close(resolve));
+    }
+  });
+
   it('rejects missing and bad tokens on /api/me', async () => {
     assert.equal((await me()).status, 401);
     assert.equal((await me('not.a.token')).status, 401);

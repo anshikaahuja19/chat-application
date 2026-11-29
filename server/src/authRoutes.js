@@ -43,12 +43,26 @@ async function readJson(req) {
   }
 }
 
+// The visitor's IP. Behind a hosting proxy every request comes from the
+// proxy, so use the address it appends to X-Forwarded-For instead. The last
+// entry is the one the proxy added; earlier entries can be faked by clients.
+const clientIp = (req, trustProxy) => {
+  if (trustProxy) {
+    const forwarded = String(req.headers['x-forwarded-for'] ?? '')
+      .split(',')
+      .map((part) => part.trim())
+      .filter(Boolean);
+    if (forwarded.length > 0) return forwarded[forwarded.length - 1];
+  }
+  return req.socket.remoteAddress;
+};
+
 const bearerToken = (req) => {
   const header = req.headers.authorization ?? '';
   return header.startsWith('Bearer ') ? header.slice(7).trim() : null;
 };
 
-export function createAuthRoutes({ pool, auth, loginLimiter }) {
+export function createAuthRoutes({ pool, auth, loginLimiter, trustProxy = false }) {
   const signup = async (req) => {
     const body = await readJson(req);
     const username = required(validateUsername(body.username));
@@ -72,7 +86,7 @@ export function createAuthRoutes({ pool, auth, loginLimiter }) {
     const username = validateUsername(body.username);
     if (!username.ok || typeof body.password !== 'string' || body.password.length === 0) throw invalid;
 
-    const key = `${username.value}|${req.socket.remoteAddress}`;
+    const key = `${username.value}|${clientIp(req, trustProxy)}`;
     const wait = loginLimiter.retryAfter(key);
     if (wait > 0) {
       throw new HttpError(429, `Too many attempts. Try again in ${Math.ceil(wait / 60)} min.`, {

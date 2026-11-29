@@ -17,10 +17,22 @@ const sendJson = (res, status, body, headers = {}) => {
 
 // Builds (but does not start) the HTTP + Socket.IO server.
 // Kept separate from index.js so tests can start it on a random port.
-export function createChatServer({ pool, jwtSecret, corsOrigin = '*', messagePageSize = 50, loginLimiter }) {
+export function createChatServer({
+  pool,
+  jwtSecret,
+  corsOrigin = '*',
+  messagePageSize = 50,
+  loginLimiter,
+  trustProxy = false,
+}) {
   const auth = createAuth({ jwtSecret });
   const presence = createPresence();
-  const handleAuth = createAuthRoutes({ pool, auth, loginLimiter: loginLimiter ?? createLoginLimiter() });
+  const handleAuth = createAuthRoutes({
+    pool,
+    auth,
+    trustProxy,
+    loginLimiter: loginLimiter ?? createLoginLimiter(),
+  });
 
   // Plain HTTP for things needed before connecting:
   //   GET  /health            -> { status: 'ok' } (also checks the database)

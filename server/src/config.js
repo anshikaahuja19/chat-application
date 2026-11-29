@@ -19,6 +19,9 @@ export const config = {
   // anyone who knows it can log in as anyone. Generate one with:
   //   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
   jwtSecret: process.env.JWT_SECRET,
+  // Set to "true" when running behind a hosting proxy (Render, Railway...)
+  // so the wrong-password limit uses the visitor's real IP address.
+  trustProxy: process.env.TRUST_PROXY === 'true',
 
   // PostgreSQL connection. Uses the standard PG* variables so a password with
   // special characters never needs URL-encoding.
