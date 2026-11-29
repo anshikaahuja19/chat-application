@@ -5,23 +5,22 @@ import { SERVER_URL } from '../config';
 import { useSession } from './SessionContext';
 
 // One Socket.IO connection for the whole app.
-// It opens when you pick a contact to log in as, and closes when you log out.
+// It opens when you log in (sending your login token) and closes when you log out.
 //
 // status: 'disconnected' | 'connecting' | 'connected'
 const SocketContext = createContext(null);
 
 export function SocketProvider({ children }) {
-  const { user } = useSession();
-  const userId = user?.id;
+  const { token, logout } = useSession();
   const [socket, setSocket] = useState(null);
   const [status, setStatus] = useState('disconnected');
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    if (!userId) return undefined;
+    if (!token) return undefined;
 
     const s = io(SERVER_URL, {
-      auth: { userId },
+      auth: { token },
       // React Native supports WebSocket natively; skip HTTP long-polling.
       transports: ['websocket'],
     });
@@ -47,9 +46,11 @@ export function SocketProvider({ children }) {
         setStatus('connecting');
         setError(`Can't reach the server at ${SERVER_URL}`);
       } else {
-        // the server refused us (e.g. unknown user): no automatic retry
+        // the server refused us. If it's our token (expired, or the account
+        // is gone), log out so the Login screen appears.
         setStatus('disconnected');
         setError(err.message);
+        if (err.message === 'Please log in again') logout();
       }
     });
 
@@ -60,7 +61,7 @@ export function SocketProvider({ children }) {
       setStatus('disconnected');
       setError(null);
     };
-  }, [userId]);
+  }, [token, logout]);
 
   const value = useMemo(() => ({ socket, status, error }), [socket, status, error]);
 
