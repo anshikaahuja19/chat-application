@@ -44,7 +44,7 @@ export default function WelcomeScreen({ navigation }) {
         >
           <View style={styles.center}>
             <Image source={require('../../assets/splash-icon.png')} style={styles.logo} />
-            <Text style={typography.title}>Sunflower Chat</Text>
+            <Text style={typography.title}>i-chat</Text>
             <Text style={[typography.caption, styles.subtitle]}>Simple, sunny conversations</Text>
           </View>
 
