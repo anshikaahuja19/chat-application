@@ -1,7 +1,7 @@
 {
-  "name": "sunflower-chat-server",
+  "name": "i-chat-server",
   "version": "1.0.0",
-  "description": "Socket.IO server for Sunflower Chat",
+  "description": "Socket.IO + PostgreSQL server for i-chat",
   "private": true,
   "type": "module",
   "main": "src/index.js",
@@ -11,9 +11,13 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env src/index.js",
     "dev": "node --env-file-if-exists=.env --watch src/index.js",
-    "test": "node --test"
+    "db:setup": "node --env-file-if-exists=.env src/db/cli.js setup",
+    "db:reset": "node --env-file-if-exists=.env src/db/cli.js reset",
+    "demo": "node scripts/demo.js",
+    "test": "node --env-file-if-exists=.env --test --test-concurrency=1 \"test/**/*.test.js\""
   },
   "dependencies": {
+    "pg": "^8.23.1",
     "socket.io": "^4.8.4"
   },
   "devDependencies": {
