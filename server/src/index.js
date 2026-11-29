@@ -6,9 +6,13 @@ const pool = createPool(config.database);
 
 // Fail fast with a helpful message if the database isn't ready.
 try {
-  const { rows } = await pool.query("SELECT to_regclass('public.users') AS users_table");
-  if (!rows[0].users_table) {
-    console.error('Database is empty. Run `npm run db:setup` first.');
+  const { rows } = await pool.query(
+    `SELECT to_regclass('public.users') IS NOT NULL AS has_users,
+            EXISTS (SELECT 1 FROM information_schema.columns
+                    WHERE table_name = 'users' AND column_name = 'password_hash') AS has_auth`,
+  );
+  if (!rows[0].has_users || !rows[0].has_auth) {
+    console.error('Database needs updating. Run `npm run db:setup` first.');
     process.exit(1);
   }
 } catch (err) {
@@ -18,7 +22,14 @@ try {
   process.exit(1);
 }
 
-const { httpServer, io } = createChatServer({ pool, ...config });
+let server;
+try {
+  server = createChatServer({ pool, ...config });
+} catch (err) {
+  console.error(err.message); // e.g. JWT_SECRET missing
+  process.exit(1);
+}
+const { httpServer, io } = server;
 
 httpServer.listen(config.port, () => {
   console.log(`🌻 i-chat server listening on http://localhost:${config.port}`);

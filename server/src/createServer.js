@@ -1,41 +1,42 @@
 import { createServer as createHttpServer } from 'node:http';
 import { Server } from 'socket.io';
 
+import { createAuth, createLoginLimiter } from './auth.js';
+import { createAuthRoutes } from './authRoutes.js';
 import { registerChatHandlers } from './handlers/chatHandlers.js';
 import { registerContactHandlers } from './handlers/contactHandlers.js';
 import { registerMessageHandlers } from './handlers/messageHandlers.js';
 import { handlePresence } from './handlers/presenceHandlers.js';
 import { createPresence } from './presence.js';
-import { getUser, listUsers } from './repositories/users.js';
-import { validateId } from './validation.js';
+import { getUser } from './repositories/users.js';
 
-const sendJson = (res, status, body) => {
-  res.writeHead(status, { 'Content-Type': 'application/json' });
+const sendJson = (res, status, body, headers = {}) => {
+  res.writeHead(status, { 'Content-Type': 'application/json', ...headers });
   res.end(JSON.stringify(body));
 };
 
 // Builds (but does not start) the HTTP + Socket.IO server.
 // Kept separate from index.js so tests can start it on a random port.
-export function createChatServer({ pool, corsOrigin = '*', messagePageSize = 50 }) {
+export function createChatServer({ pool, jwtSecret, corsOrigin = '*', messagePageSize = 50, loginLimiter }) {
+  const auth = createAuth({ jwtSecret });
   const presence = createPresence();
+  const handleAuth = createAuthRoutes({ pool, auth, loginLimiter: loginLimiter ?? createLoginLimiter() });
 
-  // Plain HTTP for the two things needed before connecting:
-  //   GET /health     -> { status: 'ok' } (also checks the database)
-  //   GET /api/users  -> the dummy contacts to pick from on the login screen
+  // Plain HTTP for things needed before connecting:
+  //   GET  /health            -> { status: 'ok' } (also checks the database)
+  //   POST /api/auth/signup, POST /api/auth/login, GET /api/me  (see authRoutes.js)
   const httpServer = createHttpServer(async (req, res) => {
-    if (req.method !== 'GET') return sendJson(res, 404, { error: 'Not found' });
     try {
-      if (req.url === '/health') {
+      if (req.method === 'GET' && req.url === '/health') {
         await pool.query('SELECT 1');
         return sendJson(res, 200, { status: 'ok' });
       }
-      if (req.url === '/api/users') {
-        return sendJson(res, 200, { users: await listUsers(pool) });
-      }
+      const result = await handleAuth(req);
+      if (result) return sendJson(res, ...result);
       return sendJson(res, 404, { error: 'Not found' });
     } catch (err) {
       console.error('HTTP error:', err.message);
-      return sendJson(res, 503, { error: 'Database unavailable' });
+      return sendJson(res, 503, { error: 'Server unavailable' });
     }
   });
 
@@ -44,13 +45,13 @@ export function createChatServer({ pool, corsOrigin = '*', messagePageSize = 50 
     maxHttpBufferSize: 16 * 1024, // 16 KB per event is plenty for chat text
   });
 
-  // Every connection must say who it is: io(url, { auth: { userId } })
+  // Every connection must carry a valid login token: io(url, { auth: { token } })
   io.use(async (socket, next) => {
-    const id = validateId(socket.handshake.auth?.userId, 'user');
-    if (!id.ok) return next(new Error('Pick a contact to log in as'));
+    const userId = auth.verifyToken(socket.handshake.auth?.token);
+    if (!userId) return next(new Error('Please log in again'));
     try {
-      const user = await getUser(pool, id.value);
-      if (!user) return next(new Error('Unknown user'));
+      const user = await getUser(pool, userId);
+      if (!user) return next(new Error('Please log in again'));
       socket.data.user = user;
       next();
     } catch (err) {
@@ -69,5 +70,5 @@ export function createChatServer({ pool, corsOrigin = '*', messagePageSize = 50 
     handlePresence(io, socket, deps);
   });
 
-  return { httpServer, io, presence };
+  return { httpServer, io, presence, auth };
 }
