@@ -1,8 +1,10 @@
-# 🌻 Sunflower Chat
+# 🌻 i-chat
 
 A simple React Native chat app with a clean white and yellow look.
 
 A Node.js + Socket.IO server delivers messages live to everyone in a room.
+
+> **In progress:** i-chat is becoming a one-to-one messenger with contacts stored in PostgreSQL. The **server is done (Day 5)**; the app screens follow on Day 6. Until then, the app (built for rooms) can't talk to the new server.
 
 ## Features
 
@@ -25,6 +27,7 @@ A Node.js + Socket.IO server delivers messages live to everyone in a room.
 | State | React Context (current user, socket connection) |
 | Real-time client | [socket.io-client](https://socket.io/docs/v4/client-api/) |
 | Server | Node.js + [Socket.IO](https://socket.io) (see [server/README.md](server/README.md)) |
+| Database | [PostgreSQL](https://www.postgresql.org) via [`pg`](https://node-postgres.com) |
 
 ## Project structure
 
@@ -45,7 +48,7 @@ Mobile-app-project/
 │       ├── theme/           # Colors, spacing, typography
 │       └── utils/           # Time formatting helpers
 └── server/                  # Node.js + Socket.IO chat server
-    ├── src/                 # Server code (handlers, store, validation)
+    ├── src/                 # Server code (handlers, repositories, db, validation)
     └── test/                # Unit + integration tests
 ```
 
@@ -54,6 +57,7 @@ Mobile-app-project/
 ### Requirements
 
 - [Node.js](https://nodejs.org) 22.9 or newer
+- [PostgreSQL](https://www.postgresql.org/download/) running locally (tested with 18)
 - The **Expo Go** app on your phone ([iOS](https://apps.apple.com/app/expo-go/id982107779) / [Android](https://play.google.com/store/apps/details?id=host.exp.exponent)), or an iOS Simulator / Android Emulator
 
 Start the **server first**, then the app, in two terminals.
@@ -63,6 +67,8 @@ Start the **server first**, then the app, in two terminals.
 ```bash
 cd server
 npm install
+cp .env.example .env    # set PGPASSWORD to your PostgreSQL password
+npm run db:setup        # creates the database + dummy contacts (first time only)
 npm run dev
 ```
 
@@ -131,12 +137,13 @@ All colors live in [`mobile/src/theme/index.js`](mobile/src/theme/index.js):
 - [x] **Day 2:** Welcome, chat list and chat screens with sample data
 - [x] **Day 3:** Node.js + Socket.IO server (rooms, live messages, message history)
 - [x] **Day 4:** Connect the app to the server (live rooms, messages, online users, reconnection)
+- [x] **Day 5:** One-to-one chat server with PostgreSQL: dummy contacts, chat list, unread counts, read receipts, typing, last seen
+- [ ] **Day 6:** WhatsApp-style app screens: pick a contact, chats, contact list, search, ticks, typing
 
 ## Limitations
 
 - **No accounts:** your name is just a label. Two people can use the same name, and both will see those messages as their own.
 - Your name is forgotten when the app restarts.
-- The server keeps messages in memory only (the last 100 per room), so they are lost when it restarts.
 - The server uses plain `http://`. That's fine for local development, but a real deployment needs HTTPS (`wss://`).
 
 ## Ideas for later
