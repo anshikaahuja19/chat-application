@@ -1,21 +1,33 @@
-// Clients may omit the acknowledgement callback; make calling it always safe.
-export const safeAck = (ack) => (typeof ack === 'function' ? ack : () => {});
+// An error whose message is safe to show to the user (bad input, not allowed...).
+// Any other error is logged and replaced with a generic message.
+export class ClientError extends Error {}
 
-// Clients may send null, a string, etc. Always work with an object.
-export const asObject = (payload) =>
-  payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {};
+// Throws a ClientError when a validation result failed, otherwise returns the value.
+export function required(result) {
+  if (!result.ok) throw new ClientError(result.error);
+  return result.value;
+}
 
-// Unique, sorted usernames of everyone currently connected to a room.
-export function usersInRoom(io, roomId) {
-  const socketIds = io.sockets.adapter.rooms.get(roomId) ?? new Set();
-  const names = new Set();
-  for (const id of socketIds) {
-    const name = io.sockets.sockets.get(id)?.data.username;
-    if (name) names.add(name);
+// Wraps an async event handler so that:
+//  - the payload is always an object (clients may send null, a string, etc.)
+//  - the acknowledgement callback is optional
+//  - the result is sent back as the acknowledgement
+//  - errors become { ok: false, error } instead of crashing the server
+export const handler = (fn) => async (payload, ack) => {
+  const reply = typeof payload === 'function' ? payload : typeof ack === 'function' ? ack : () => {};
+  const data = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {};
+  try {
+    reply({ ok: true, ...(await fn(data)) });
+  } catch (err) {
+    if (err instanceof ClientError) {
+      reply({ ok: false, error: err.message });
+    } else {
+      console.error('Handler error:', err);
+      reply({ ok: false, error: 'Something went wrong on the server' });
+    }
   }
-  return [...names].sort((a, b) => a.localeCompare(b));
-}
+};
 
-export function broadcastUsers(io, roomId) {
-  io.to(roomId).emit('room:users', { roomId, users: usersInRoom(io, roomId) });
-}
+// Every socket joins a room named after its user, so we can reach all of a
+// user's devices at once with io.to(userRoom(id)).
+export const userRoom = (userId) => `user:${userId}`;

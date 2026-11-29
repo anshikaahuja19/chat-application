@@ -1,27 +1,33 @@
-import { ROOMS } from '../data/rooms.js';
-import { validateMessageText, validateRoomId } from '../validation.js';
-import { asObject, safeAck } from './helpers.js';
+import { getConversationForMember } from '../repositories/conversations.js';
+import { insertMessage } from '../repositories/messages.js';
+import { validateId, validateMessageText } from '../validation.js';
+import { ClientError, handler, required, userRoom } from './helpers.js';
 
 // Events:
-//   message:send ({ roomId, text }) -> ack { ok, message }
-//   broadcasts   message:new (message) to everyone in the room, sender included
-export function registerMessageHandlers(io, socket, { store }) {
-  socket.on('message:send', (payload, ack) => {
-    const reply = safeAck(ack);
-    const { roomId, text } = asObject(payload);
+//   message:send ({ conversationId, text }) -> { ok, message }
+//   emits        message:new (message) to both people (all their devices)
+export function registerMessageHandlers(io, socket, { pool, presence }) {
+  const me = socket.data.user;
 
-    const room = validateRoomId(roomId, ROOMS);
-    if (!room.ok) return reply({ ok: false, error: room.error });
+  socket.on(
+    'message:send',
+    handler(async ({ conversationId, text }) => {
+      const id = required(validateId(conversationId, 'conversation'));
+      const body = required(validateMessageText(text));
 
-    if (!socket.rooms.has(room.value)) {
-      return reply({ ok: false, error: 'Join the room before sending messages' });
-    }
+      const conversation = await getConversationForMember(pool, id, me.id);
+      if (!conversation) throw new ClientError('Conversation not found');
 
-    const body = validateMessageText(text);
-    if (!body.ok) return reply({ ok: false, error: body.error });
+      const message = await insertMessage(pool, {
+        conversationId: conversation.id,
+        senderId: me.id,
+        text: body,
+        // recipient connected right now = delivered immediately (✓✓)
+        delivered: presence.isOnline(conversation.otherUserId),
+      });
 
-    const message = store.add({ roomId: room.value, user: socket.data.username, text: body.value });
-    io.to(room.value).emit('message:new', message);
-    reply({ ok: true, message });
-  });
+      io.to(userRoom(conversation.otherUserId)).to(userRoom(me.id)).emit('message:new', message);
+      return { message };
+    }),
+  );
 }
