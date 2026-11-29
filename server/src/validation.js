@@ -1,17 +1,15 @@
 // Never trust what a client sends. Each helper returns
 // { ok: true, value } with a cleaned value, or { ok: false, error }.
 
-export const USERNAME_MIN = 2;
-export const USERNAME_MAX = 20;
 export const MESSAGE_MAX = 1000;
 
-export function validateUsername(input) {
-  if (typeof input !== 'string') return { ok: false, error: 'Username is required' };
-  const value = input.trim();
-  if (value.length < USERNAME_MIN || value.length > USERNAME_MAX) {
-    return { ok: false, error: `Username must be ${USERNAME_MIN}-${USERNAME_MAX} characters` };
+// Database ids: positive whole numbers. Accepts "12" as well as 12.
+export function validateId(input, label = 'id') {
+  const n = typeof input === 'string' && /^\d+$/.test(input) ? Number(input) : input;
+  if (!Number.isSafeInteger(n) || n <= 0) {
+    return { ok: false, error: `Invalid ${label}` };
   }
-  return { ok: true, value };
+  return { ok: true, value: n };
 }
 
 export function validateMessageText(input) {
@@ -22,11 +20,4 @@ export function validateMessageText(input) {
     return { ok: false, error: `Message must be at most ${MESSAGE_MAX} characters` };
   }
   return { ok: true, value };
-}
-
-export function validateRoomId(input, rooms) {
-  if (typeof input !== 'string' || !rooms.some((room) => room.id === input)) {
-    return { ok: false, error: 'Unknown room' };
-  }
-  return { ok: true, value: input };
 }
